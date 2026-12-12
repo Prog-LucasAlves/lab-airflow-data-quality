@@ -1,0 +1,8 @@
+data_source analytics_dw:
+  type: postgres
+  host: postgres-dw
+  port: 5432
+  username: dw_user
+  password: dw_password
+  database: analytics_dw
+  schema: public

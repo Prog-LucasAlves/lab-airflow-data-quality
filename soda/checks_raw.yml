@@ -1,0 +1,17 @@
+checks for raw_weather:
+  - row_count >= 15
+  - missing_count(city) = 0
+  - missing_count(temperature_c) = 0
+  - missing_count(rain_prob_max_pct) = 0
+  - invalid_count(temperature_c) = 0:
+      valid min: -20
+      valid max: 55
+  - invalid_count(humidity_pct) = 0:
+      valid min: 0
+      valid max: 100
+  - invalid_count(rain_prob_max_pct) = 0:
+      valid min: 0
+      valid max: 100
+  - invalid_count(rain_sum_mm) = 0:
+      valid min: 0
+      valid max: 500

@@ -1,0 +1,10 @@
+checks for gold_weather_summary:
+  - row_count >= 15
+  - duplicate_count(city) = 0
+  - missing_count(thermal_status) = 0
+  - missing_count(rain_risk) = 0
+  - missing_count(will_rain) = 0
+  - invalid_count(thermal_status) = 0:
+      valid values: ['Frio', 'Agradável', 'Quente', 'Muito Quente']
+  - invalid_count(rain_risk) = 0:
+      valid values: ['Sem Chuva', 'Baixo', 'Moderado', 'Alto']
