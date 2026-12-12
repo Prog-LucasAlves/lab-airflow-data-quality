@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Logs gerados pelo Apache Airflow
+logs/
+
+# Snapshots JSON gerados a cada execução da DAG
+data/raw/*.json
