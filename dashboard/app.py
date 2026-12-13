@@ -1,5 +1,6 @@
 import os
-from datetime import timedelta
+import time
+from datetime import datetime, timedelta, timezone
 import pandas as pd
 import plotly.express as px
 import psycopg2
@@ -43,6 +44,17 @@ def kpi_card(label, value, sub):
     )
 
 
+def get_next_cron_15m_ms() -> int:
+    """Calcula o próximo marco de 15 minutos (:00, :15, :30, :45) em milissegundos."""
+    now_utc = datetime.now(timezone.utc)
+    next_min = ((now_utc.minute // 15) + 1) * 15
+    if next_min == 60:
+        next_run = now_utc.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    else:
+        next_run = now_utc.replace(minute=next_min, second=0, microsecond=0)
+    return int(next_run.timestamp() * 1000)
+
+
 @st.cache_data(ttl=900)
 def load_data() -> pd.DataFrame:
     conn = psycopg2.connect(
@@ -68,8 +80,8 @@ if df.empty:
     st.stop()
 
 last_update_utc = pd.to_datetime(df["updated_at"].max(), utc=True)
-next_update_ms = int((last_update_utc + timedelta(minutes=15)).timestamp() * 1000)
 updated_str = last_update_utc.tz_convert("America/Sao_Paulo").strftime("%d/%m/%Y %H:%M")
+next_update_ms = get_next_cron_15m_ms()
 
 with st.sidebar:
     st.markdown("### Filtros")
@@ -79,9 +91,9 @@ with st.sidebar:
 
     st.divider()
 
-    # Timer regressivo leve (client-side JS, sem carga no servidor)
     components.html(
         f"""
+        <!-- refresh:{time.time()} -->
         <div style="
             background:#111827; border:1px solid #1F2937; border-radius:10px;
             padding:10px 12px; font-family:Inter,sans-serif; color:#E5E7EB; text-align:center;
