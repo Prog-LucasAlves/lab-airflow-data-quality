@@ -13,7 +13,7 @@ DB_CONFIG = {
 }
 
 CITIES = [
-    # Sudeste
+    # Sudeste (4 capitais + 3 municípios)
     {"city": "São Paulo", "state": "SP", "region": "Sudeste", "type": "Capital", "lat": -23.5505, "lon": -46.6333},
     {"city": "Campinas", "state": "SP", "region": "Sudeste", "type": "Município", "lat": -22.9056, "lon": -47.0608},
     {"city": "Rio de Janeiro", "state": "RJ", "region": "Sudeste", "type": "Capital", "lat": -22.9068, "lon": -43.1729},
@@ -21,19 +21,33 @@ CITIES = [
     {"city": "Niterói", "state": "RJ", "region": "Sudeste", "type": "Município", "lat": -22.8832, "lon": -43.1034},
     {"city": "Belo Horizonte", "state": "MG", "region": "Sudeste", "type": "Capital", "lat": -19.9167, "lon": -43.9345},
     {"city": "Vitória", "state": "ES", "region": "Sudeste", "type": "Capital", "lat": -20.3155, "lon": -40.3128},
-    {"city": "Petrópolis", "state": "RJ", "region": "Sudeste", "type": "Município", "lat": -22.5050, "lon": -43.1786},
-    # Sul
+    # Sul (3 capitais)
     {"city": "Curitiba", "state": "PR", "region": "Sul", "type": "Capital", "lat": -25.4284, "lon": -49.2733},
     {"city": "Florianópolis", "state": "SC", "region": "Sul", "type": "Capital", "lat": -27.5954, "lon": -48.5480},
     {"city": "Porto Alegre", "state": "RS", "region": "Sul", "type": "Capital", "lat": -30.0346, "lon": -51.2177},
-    # Centro-Oeste
+    # Centro-Oeste (4 capitais)
     {"city": "Brasília", "state": "DF", "region": "Centro-Oeste", "type": "Capital", "lat": -15.7975, "lon": -47.8919},
     {"city": "Goiânia", "state": "GO", "region": "Centro-Oeste", "type": "Capital", "lat": -16.6869, "lon": -49.2648},
-    # Nordeste
+    {"city": "Cuiabá", "state": "MT", "region": "Centro-Oeste", "type": "Capital", "lat": -15.6014, "lon": -56.0979},
+    {"city": "Campo Grande", "state": "MS", "region": "Centro-Oeste", "type": "Capital", "lat": -20.4697, "lon": -54.6201},
+    # Nordeste (9 capitais)
     {"city": "Salvador", "state": "BA", "region": "Nordeste", "type": "Capital", "lat": -12.9714, "lon": -38.5014},
     {"city": "Recife", "state": "PE", "region": "Nordeste", "type": "Capital", "lat": -8.0476, "lon": -34.8770},
-    # Norte
+    {"city": "Fortaleza", "state": "CE", "region": "Nordeste", "type": "Capital", "lat": -3.7319, "lon": -38.5267},
+    {"city": "São Luís", "state": "MA", "region": "Nordeste", "type": "Capital", "lat": -2.5307, "lon": -44.3068},
+    {"city": "Natal", "state": "RN", "region": "Nordeste", "type": "Capital", "lat": -5.7945, "lon": -35.2110},
+    {"city": "João Pessoa", "state": "PB", "region": "Nordeste", "type": "Capital", "lat": -7.1195, "lon": -34.8450},
+    {"city": "Maceió", "state": "AL", "region": "Nordeste", "type": "Capital", "lat": -9.6658, "lon": -35.7353},
+    {"city": "Aracaju", "state": "SE", "region": "Nordeste", "type": "Capital", "lat": -10.9472, "lon": -37.0731},
+    {"city": "Teresina", "state": "PI", "region": "Nordeste", "type": "Capital", "lat": -5.0892, "lon": -42.8019},
+    # Norte (7 capitais)
     {"city": "Manaus", "state": "AM", "region": "Norte", "type": "Capital", "lat": -3.1190, "lon": -60.0217},
+    {"city": "Belém", "state": "PA", "region": "Norte", "type": "Capital", "lat": -1.4558, "lon": -48.4902},
+    {"city": "Porto Velho", "state": "RO", "region": "Norte", "type": "Capital", "lat": -8.7612, "lon": -63.9004},
+    {"city": "Rio Branco", "state": "AC", "region": "Norte", "type": "Capital", "lat": -9.9754, "lon": -67.8249},
+    {"city": "Macapá", "state": "AP", "region": "Norte", "type": "Capital", "lat": 0.0349, "lon": -51.0694},
+    {"city": "Boa Vista", "state": "RR", "region": "Norte", "type": "Capital", "lat": 2.8235, "lon": -60.6758},
+    {"city": "Palmas", "state": "TO", "region": "Norte", "type": "Capital", "lat": -10.1840, "lon": -48.3336},
 ]
 
 WMO_CODES = {
