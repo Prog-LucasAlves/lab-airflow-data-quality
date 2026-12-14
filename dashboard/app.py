@@ -157,15 +157,21 @@ with c4:
 
 st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 
+chart_height = max(480, len(dff) * 24)
+risk_order = ["Alto", "Moderado", "Baixo", "Sem Chuva"]
+risk_colors = {"Sem Chuva": "#10B981", "Baixo": "#3B82F6", "Moderado": "#F59E0B", "Alto": "#EF4444"}
+
 col_a, col_b = st.columns([1.2, 1])
 
 with col_a:
+    st.markdown("#### Mapa de Risco de Chuva no Brasil")
     fig_map = px.scatter_map(
         dff,
         lat="lat",
         lon="lon",
         size="rain_prob_max_pct",
         color="rain_risk",
+        category_orders={"rain_risk": risk_order},
         hover_name="city",
         hover_data={
             "state": True,
@@ -184,33 +190,57 @@ with col_a:
             "rain_sum_mm": "Volume Previsto (mm)",
             "weather_desc": "Condição",
         },
-        color_discrete_map={"Sem Chuva": "#10B981", "Baixo": "#3B82F6", "Moderado": "#F59E0B", "Alto": "#EF4444"},
-        zoom=3.4,
-        center={"lat": -15.5, "lon": -51.0},
+        color_discrete_map=risk_colors,
+        zoom=3.5,
+        center={"lat": -14.5, "lon": -52.5},
         map_style="carto-darkmatter",
-        title="Mapa de Risco de Chuva no Brasil",
     )
-    fig_map.update_layout(height=420, margin=dict(l=0, r=0, t=40, b=0), paper_bgcolor="rgba(0,0,0,0)", font_color="#E5E7EB")
+    fig_map.update_layout(
+        height=chart_height,
+        margin=dict(l=0, r=0, t=35, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        font_color="#E5E7EB",
+        legend=dict(
+            title_text="",
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+        ),
+    )
     st.plotly_chart(fig_map, use_container_width=True, config={"displayModeBar": False})
 
 with col_b:
+    st.markdown("#### Probabilidade Máxima de Chuva Hoje (%)")
     fig_rain = px.bar(
         dff.sort_values("rain_prob_max_pct", ascending=True),
         x="rain_prob_max_pct",
         y="city",
         color="rain_risk",
+        category_orders={"rain_risk": risk_order},
         orientation="h",
-        title="Probabilidade Máxima de Chuva Hoje (%)",
+        text="rain_prob_max_pct",
         labels={"rain_prob_max_pct": "Probabilidade (%)", "city": "", "rain_risk": "Risco"},
-        color_discrete_map={"Sem Chuva": "#10B981", "Baixo": "#3B82F6", "Moderado": "#F59E0B", "Alto": "#EF4444"},
+        color_discrete_map=risk_colors,
     )
+    fig_rain.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
     fig_rain.update_layout(
-        height=420,
-        margin=dict(l=0, r=10, t=40, b=10),
+        height=chart_height,
+        margin=dict(l=0, r=35, t=35, b=10),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font_color="#E5E7EB",
-        xaxis=dict(range=[0, 105], ticksuffix="%", gridcolor="#1F2937"),
+        xaxis=dict(range=[0, 114], ticksuffix="%", gridcolor="#1F2937"),
+        yaxis=dict(dtick=1, categoryorder="total ascending"),
+        legend=dict(
+            title_text="",
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0,
+        ),
     )
     st.plotly_chart(fig_rain, use_container_width=True, config={"displayModeBar": False})
 
