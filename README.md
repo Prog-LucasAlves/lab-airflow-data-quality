@@ -10,7 +10,7 @@
 
 Laboratório prático *end-to-end* de **Engenharia de Dados** focado em **containerização, orquestração de workflows e governança via Data Quality (Circuit Breaker)**.
 
-O projeto consome dados meteorológicos em tempo real de **15 cidades e municípios brasileiros** através da API pública da **Open-Meteo**, aplica contratos declarativos de qualidade de dados com **Soda Core** antes e depois da transformação no **PostgreSQL**, e disponibiliza os indicadores em um **Dashboard Executivo interativo em Streamlit + Plotly** — 100% containerizado com **Docker Compose**.
+O projeto consome dados meteorológicos e de **qualidade do ar** em tempo real de **30 cidades e municípios brasileiros** (todas as 27 capitais + Campinas, Petrópolis e Niterói) através das APIs públicas da **Open-Meteo** (Forecast + Air Quality + Previsão Horária 24h), aplica contratos declarativos de qualidade de dados com **Soda Core** antes e depois da transformação no **PostgreSQL** (gravando o histórico em `dq_scan_results`), e disponibiliza os indicadores em um **Dashboard Executivo em 4 abas (Streamlit + Plotly)** — 100% containerizado com **Docker Compose**.
 
 ---
 
@@ -46,33 +46,33 @@ Este laboratório implementa uma arquitetura resiliente que resolve esse problem
 
 ```text
 ┌─────────────────────────────┐
-│    Open-Meteo Public API    │  15 capitais e municípios brasileiros
+│  Open-Meteo Public APIs     │  Forecast + Hourly 24h + Air Quality (batch, 30 cidades)
 └──────────────┬──────────────┘
                ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                Apache Airflow 2.10 (LocalExecutor)                      │
-│                Schedule: a cada 15 minutos (*/15 * * * *)               │
+│                Schedule: a cada 30 minutos (*/30 * * * *)               │
 │                                                                         │
-│  [1] extract_and_load_raw  ──► Snapshot JSON (data/raw/) + raw_weather  │
+│  [1] extract_and_load_raw  ──► JSON (data/raw/) + raw_weather/_hourly   │
 │                │                                                        │
 │                ▼                                                        │
-│  [2] dq_check_raw (Soda)   ──► Circuit Breaker (audita raw_weather)     │
+│  [2] dq_check_raw (Soda)   ──► Circuit Breaker + log em dq_scan_results │
 │                │                                                        │
 │                ▼                                                        │
-│  [3] transform_to_gold     ──► Upsert + regras de chuva/conforto        │
+│  [3] transform_to_gold     ──► Summary + Hourly 24h + History (append)  │
 │                │                                                        │
 │                ▼                                                        │
-│  [4] dq_check_gold (Soda)  ──► Valida integridade da camada Gold        │
+│  [4] dq_check_gold (Soda)  ──► Valida Gold + log em dq_scan_results     │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      ▼
 ┌────────────────────────────────────┴────────────────────────────────────┐
 │                PostgreSQL 16 — Data Warehouse (:5433)                   │
-│             raw_weather  ───►  gold_weather_summary                     │
+│  gold_weather_summary · gold_weather_hourly_forecast · history · dq     │
 └────────────────────────────────────┬────────────────────────────────────┘
                                      ▼
 ┌────────────────────────────────────┴────────────────────────────────────┐
-│               Dashboard Streamlit + Plotly (:8501)                      │
-│   Mapa Geográfico · KPIs · Filtros · Cache 15m · Timer Regressivo JS    │
+│               Dashboard Streamlit + Plotly (:8505)                      │
+│  5 abas: Visão Geral · 24h & Histórico · Ar · Impacto & 7d · Soda DQ    │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -84,24 +84,27 @@ Este laboratório implementa uma arquitetura resiliente que resolve esse problem
 | `airflow-init` | `Dockerfile` (custom) | — | Executa `airflow db migrate` e cria o usuário administrador inicial. |
 | `airflow-webserver` | `Dockerfile` (custom) | `8080:8080` | Interface web de monitoramento, logs e disparo manual de DAGs. |
 | `airflow-scheduler` | `Dockerfile` (custom) | — | Agendador responsável por disparar a DAG no intervalo configurado. |
-| `dashboard` | `./dashboard/Dockerfile` | `8501:8501` | Aplicação Streamlit + Plotly lendo diretamente de `gold_weather_summary`. |
+| `dashboard` | `./dashboard/Dockerfile` | `8505:8505` | Aplicação Streamlit + Plotly em 4 abas lendo diretamente do DW. |
 
 ---
 
 ## 🌍 3. Fonte de Dados e Cobertura Geográfica
 
-Os dados são extraídos da **Open-Meteo Forecast API** (sem necessidade de API Key), consultando variáveis instantâneas (`current`) e previsões diárias (`daily`):
-* **Condições atuais:** Temperatura (`°C`), Sensação térmica (`°C`), Umidade relativa (`%`), Precipitação atual (`mm`), Cobertura de nuvens (`%`), Velocidade do vento (`km/h`) e Código meteorológico WMO (traduzido para português).
-* **Previsão do dia:** Temperatura mínima e máxima (`°C`), Probabilidade máxima de chuva (`%`), Volume acumulado previsto (`mm`) e Índice UV máximo.
+Os dados são extraídos **em lote (batch)** da **Open-Meteo Forecast API** e da **Open-Meteo Air Quality API** (sem necessidade de API Key):
+* **Condições atuais:** Temperatura (`°C`), Sensação térmica (`°C`), Umidade relativa (`%`), Precipitação atual (`mm`), Cobertura de nuvens (`%`), Velocidade e rajadas de vento (`km/h`), Pressão atmosférica (`hPa`) e Código meteorológico WMO (traduzido para português).
+* **Previsão do dia & horária (24h):** Mínima/máxima (`°C`), Probabilidade máxima e horária de chuva (`%`), Volume previsto (`mm`), Índice UV máximo, Nascer e pôr do sol.
+* **Qualidade do Ar:** `US AQI`, `European AQI`, `PM2.5`, `PM10` e `Ozônio` (µg/m³).
+* **Previsão de 7 dias & Anomalia Histórica (5 anos):** Open-Meteo `forecast_days=7` + **Open-Meteo Historical Archive API** (`dim_climate_baseline`) para comparar a temperatura/chuva de hoje com a média dos últimos 5 anos (±7 dias).
+* **Demografia (IBGE API):** População residente oficial (Censo 2022, `dim_cities_ibge`) para estimar a **população exposta ao risco de chuva**.
 
-### Localidades Monitoradas (15)
+### Localidades Monitoradas (30)
 | Região | Cidades e Municípios |
 | :--- | :--- |
-| **Sudeste** | São Paulo (SP), Campinas (SP), Rio de Janeiro (RJ), Petrópolis (RJ), Niterói (RJ), Belo Horizonte (MG), Vitória (ES) |
-| **Sul** | Curitiba (PR), Florianópolis (SC), Porto Alegre (RS) |
-| **Centro-Oeste** | Brasília (DF), Goiânia (GO) |
-| **Nordeste** | Salvador (BA), Recife (PE) |
-| **Norte** | Manaus (AM) |
+| **Sudeste (7)** | São Paulo (SP), Campinas (SP), Rio de Janeiro (RJ), Petrópolis (RJ), Niterói (RJ), Belo Horizonte (MG), Vitória (ES) |
+| **Sul (3)** | Curitiba (PR), Florianópolis (SC), Porto Alegre (RS) |
+| **Centro-Oeste (4)** | Brasília (DF), Goiânia (GO), Cuiabá (MT), Campo Grande (MS) |
+| **Nordeste (9)** | Salvador (BA), Recife (PE), Fortaleza (CE), São Luís (MA), Natal (RN), João Pessoa (PB), Maceió (AL), Aracaju (SE), Teresina (PI) |
+| **Norte (7)** | Manaus (AM), Belém (PA), Porto Velho (RO), Rio Branco (AC), Macapá (AP), Boa Vista (RR), Palmas (TO) |
 
 ---
 
@@ -166,13 +169,15 @@ A tabela final **`gold_weather_summary`** concentra as métricas prontas para co
 
 O painel (`dashboard/app.py`) foi construído com foco em **UX limpa, tema escuro moderno, formatação numérica PT-BR e alta performance**:
 
-* **KPIs em Cards Customizados:** Localidades monitoradas, contagem com previsão de chuva, temperatura/sensação térmica média e cidade com maior risco de chuva no momento.
-* **Mapa Geográfico Interativo:** Construído com `px.scatter_map` (`carto-darkmatter`), dimensionando os marcadores pela probabilidade de chuva e colorindo por nível de risco.
-* **Ranking de Probabilidade:** Gráfico de barras horizontais ordenado por risco de chuva.
-* **Tabela Detalhada:** Visão completa por cidade com condição traduzida, mínima/máxima, umidade e índice UV.
+* **Visão Geral:** KPIs, mapa geográfico (`px.scatter_map`), ranking de probabilidade de chuva e tabela completa (incluindo conforto térmico, vento, nuvens, chuva atual e AQI).
+* **Previsão 24h & Histórico:** Seletor de cidade com curva horária de temperatura e probabilidade de chuva (`gold_weather_hourly_forecast`) + série histórica registrada pelo pipeline (`gold_weather_history`).
+* **Qualidade do Ar & Vento:** KPIs e ranking de `US AQI`, dispersão Vento × Umidade por conforto térmico e tabela de poluentes (`PM2.5`, `PM10`, `Ozônio`, rajadas e pressão).
+* **Data Quality (Soda Core):** Painel de observabilidade lendo `dq_scan_results` com taxa de aprovação, contagem por camada/status e histórico detalhado dos checks.
+* **Impacto & Tendência (IBGE + 5 anos + 7 dias):** População exposta por nível de risco, anomalia térmica vs. média histórica dos últimos 5 anos e previsão diária de 7 dias por cidade.
+* **Alerta Opcional (Webhook):** Defina `ALERT_WEBHOOK_URL` (Discord ou Slack) no ambiente do Airflow para receber notificações automáticas quando o *Circuit Breaker* do Soda Core falhar.
 * **Performance & Sincronização:**
-  * Cache de consulta (`@st.cache_data(ttl=900)`) alinhado ao ciclo de 15 minutos da DAG.
-  * **Cronômetro regressivo em JavaScript puro** rodando 100% no navegador (zero carga no servidor) indicando o tempo restante para o próximo ciclo da DAG, acompanhado do botão **🔄 Atualizar dados** para limpar o cache sob demanda.
+  * Cache de consulta (`@st.cache_data(ttl=1800)`) alinhado ao ciclo de **30 minutos** da DAG.
+  * **Cronômetro regressivo em JavaScript puro** rodando 100% no navegador indicando o tempo restante para o próximo ciclo da DAG, acompanhado do botão **🔄 Atualizar dados**.
 
 ---
 
@@ -231,13 +236,13 @@ docker compose up -d --build
 | Serviço | URL / Host | Usuário | Senha |
 | :--- | :--- | :--- | :--- |
 | **Apache Airflow UI** | `http://localhost:8080` | `admin` | `admin` |
-| **Dashboard Streamlit** | `http://localhost:8501` | — | — |
+| **Dashboard Streamlit** | `http://localhost:8505` | — | — |
 | **PostgreSQL DW** | `localhost:5433` (`analytics_dw`) | `dw_user` | `dw_password` |
 
 ### Passo 5 — Ativar a DAG
 1. Acesse **`http://localhost:8080`**.
 2. Ative o *toggle* da DAG **`weather_data_quality_pipeline`** e clique em **Trigger DAG (▶)** para executar a carga imediata.
-3. Aguarde ~15 segundos até as 4 tarefas ficarem verdes e abra **`http://localhost:8501`**.
+3. Aguarde ~15 segundos até as 4 tarefas ficarem verdes e abra **`http://localhost:8505`**.
 
 ---
 
@@ -282,9 +287,12 @@ docker compose down
 ## 🗺️ 12. Roadmap e Licença
 
 ### Próximos Passos
-* [ ] Criar tabela de série histórica (`gold_weather_history`) para gráficos de evolução temporal de temperatura e chuva.
-* [ ] Adicionar alertas automáticos via Webhook (Discord/Telegram) quando o *Circuit Breaker* do Soda Core detectar falha.
-* [ ] Configurar CI no GitHub Actions para validação de lint (`ruff`) e testes unitários da DAG.
+* [x] Criar tabela de série histórica (`gold_weather_history`) para gráficos de evolução temporal de temperatura e chuva.
+* [x] Integrar API gratuita de Qualidade do Ar (`Open-Meteo Air Quality`) e Previsão Horária 24h.
+* [x] Persistir histórico de scans do Soda Core (`dq_scan_results`) e exibir aba dedicada de observabilidade no dashboard.
+* [x] Configurar CI no GitHub Actions para validação de lint (`ruff`), sintaxe Python e YAML do Soda.
+* [x] Adicionar alertas automáticos via Webhook (Discord/Slack) opcionais via `ALERT_WEBHOOK_URL` quando o *Circuit Breaker* do Soda Core detectar falha.
+* [x] Integrar IBGE API (`dim_cities_ibge`), Open-Meteo Archive (`dim_climate_baseline`) e Previsão de 7 dias (`gold_weather_daily_forecast`) com DAG mensal (`weather_dimensions_refresh`).
 
 ### Licença
 Este projeto está sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.

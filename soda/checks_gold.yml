@@ -4,7 +4,31 @@ checks for gold_weather_summary:
   - missing_count(thermal_status) = 0
   - missing_count(rain_risk) = 0
   - missing_count(will_rain) = 0
+  - missing_count(air_quality_status) = 0
+  - missing_count(population) = 0
   - invalid_count(thermal_status) = 0:
       valid values: ['Frio', 'Agradável', 'Quente', 'Muito Quente']
   - invalid_count(rain_risk) = 0:
       valid values: ['Sem Chuva', 'Baixo', 'Moderado', 'Alto']
+  - invalid_count(air_quality_status) = 0:
+      valid values: ['Boa', 'Moderada', 'Ruim (Sensíveis)', 'Ruim', 'Muito Ruim', 'Indisponível']
+
+checks for gold_weather_hourly_forecast:
+  - row_count >= 720
+  - missing_count(city) = 0
+  - missing_count(forecast_time) = 0
+
+checks for gold_weather_daily_forecast:
+  - row_count >= 210
+  - missing_count(city) = 0
+  - missing_count(forecast_date) = 0
+
+checks for dim_cities_ibge:
+  - row_count >= 30
+  - duplicate_count(city) = 0
+  - invalid_count(population) = 0:
+      valid min: 1
+
+checks for dim_climate_baseline:
+  - row_count >= 30
+  - duplicate_count(city) = 0
